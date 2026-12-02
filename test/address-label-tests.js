@@ -120,8 +120,8 @@ describe('address label tests', () => {
         streetName1: 'SAMPLE AVENUE',
         streetName2: null,
         areaName1: null,
-        areaName2: 'WOLVERHAMPTON',
-        postTown: 'WOLVERHAMPTON',
+        areaName2: 'EXAMPLETON',
+        postTown: 'EXAMPLETON',
         postCode: 'ZZ2 1AA'
       },
       'Maple Lodge, 12 Sample Avenue, Exampleton, ZZ2 1AA'
