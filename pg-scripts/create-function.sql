@@ -50,17 +50,31 @@ BEGIN
 END;
 $$;
 
+-- Extension point: the other UPRNs held for the same property, e.g. local UPRNs matched to an official one.
+-- The gazetteer doesn't record matches itself, so by default there are none. A plugin or blueprint that does
+-- can replace this function (CREATE OR REPLACE, same signature), before or after this script runs: it's only
+-- created here if it doesn't exist yet, so a replacement is never overwritten. Keep a replacement to one
+-- STABLE SQL query, so Postgres can inline it into wmfs.search_terms, which runs for every row in a full import.
+DO $do$
+BEGIN
+  IF to_regprocedure('wmfs.related_uprns(bigint)') IS NULL THEN
+    CREATE FUNCTION wmfs.related_uprns(p_uprn bigint)
+      RETURNS SETOF bigint
+      LANGUAGE sql STABLE PARALLEL SAFE AS
+    $f$ SELECT NULL::bigint WHERE false $f$;
+  END IF;
+END
+$do$;
+
 -- Hidden search keys for a record held against a property, for a search doc's additionalTerms:
---   the UPRN and the UPRNs matched to it (the same property), their masking numbers,
+--   the UPRN and its related UPRNs (the same property, from wmfs.related_uprns), their masking numbers,
 --   and the property's postcode with and without its space, from the gazetteer.
 -- The postcode is always taken from wmfs.gazetteer, so it's only stored in one place.
 -- Never returns NULL, so it can be joined to other terms with ||. e.g.
 --   wmfs.search_terms(90012345678) -> {90012345678,7ZNR7DM9,ZZ6 6NU,ZZ66NU}
 DROP FUNCTION IF EXISTS wmfs.search_terms(bigint, text);
 
--- One SQL query rather than PL/pgSQL steps, and matched UPRNs are only looked up for UPRNs that have a match:
--- it runs for every gazetteer row in a full import, so it needs to be fast.
--- Needs the indexes on conflict_resolution.accepted_matches (local_uprn, official_uprn).
+-- One SQL query rather than PL/pgSQL steps: it runs for every gazetteer row in a full import, so it needs to be fast.
 CREATE OR REPLACE FUNCTION wmfs.search_terms(p_uprn bigint)
   RETURNS text[]
   LANGUAGE sql STABLE PARALLEL SAFE AS
@@ -68,14 +82,10 @@ $$
   WITH uprns AS (
     SELECT p_uprn AS uprn WHERE p_uprn > 0
     UNION
-    SELECT m::bigint
-      FROM unnest(string_to_array(conflict_resolution.find_related_uprns(p_uprn), ',')) AS m
-     WHERE p_uprn > 0
-       AND EXISTS (SELECT 1 FROM conflict_resolution.accepted_matches a
-                    WHERE (a.local_uprn = p_uprn OR a.official_uprn = p_uprn) AND a.is_active)
+    SELECT r FROM wmfs.related_uprns(p_uprn) AS r WHERE p_uprn > 0 AND r > 0
   ),
   -- each UPRN's postcode from its best gazetteer row (approved, then alternative, provisional, historical),
-  -- so a local UPRN with no postcode still gets the postcode of the official UPRN it's matched to
+  -- so a UPRN with no postcode still gets the postcode of a related UPRN
   postcodes AS (
     SELECT DISTINCT ON (g.uprn) upper(regexp_replace(btrim(g.postcode), '\s+', ' ', 'g')) AS postcode
       FROM wmfs.gazetteer g

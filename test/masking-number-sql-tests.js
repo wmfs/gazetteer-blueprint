@@ -30,8 +30,9 @@ describe('masking number and search terms SQL functions', function () {
     await client.query('BEGIN')
     await client.query('CREATE SCHEMA IF NOT EXISTS wmfs')
     // wmfs.search_terms is plain SQL, so Postgres checks the tables it reads exist when it's created.
-    // They're only created further down (and only if they don't exist already), so skip that check here.
-    await client.query('SET LOCAL check_function_bodies = false')
+    await client.query('CREATE TABLE IF NOT EXISTS wmfs.gazetteer (uprn bigint, counter int, lpi_status int, postcode text)')
+    // Start from the gazetteer's own wmfs.related_uprns, even if a database already has a replacement (rolled back after)
+    await client.query('DROP FUNCTION IF EXISTS wmfs.related_uprns(bigint)')
     await client.query(FUNCTIONS_SQL)
   })
 
@@ -83,44 +84,23 @@ describe('masking number and search terms SQL functions', function () {
 
   describe('wmfs.search_terms', () => {
     before(async function () {
-      // Only test against tables this test creates, so a local database with real data is never touched
-      const existing = await one(`
-        select count(*)::int as v from information_schema.tables
-         where (table_schema, table_name) in (('wmfs', 'gazetteer'), ('conflict_resolution', 'accepted_matches'))`)
-      if (existing > 0) {
-        console.log('Skipping wmfs.search_terms tests: wmfs.gazetteer or conflict_resolution.accepted_matches already exists in this database')
+      // Only test against rows this test adds, so a local database with real data is never touched
+      if (await one('select count(*)::int as v from wmfs.gazetteer') > 0) {
+        console.log('Skipping wmfs.search_terms tests: wmfs.gazetteer already has rows in this database')
         this.skip()
       }
 
       await client.query(`
-        CREATE SCHEMA IF NOT EXISTS conflict_resolution;
-        CREATE TABLE wmfs.gazetteer (uprn bigint, counter int, lpi_status int, postcode text);
-        CREATE TABLE conflict_resolution.accepted_matches (local_uprn bigint, official_uprn bigint, is_active boolean);
-        -- same as tymly-conflict-resolution-plugin's function
-        CREATE OR REPLACE FUNCTION conflict_resolution.find_related_uprns(supplied_uprn bigint)
-        RETURNS text LANGUAGE sql STABLE AS $f$
-          SELECT string_agg(r::text, ',') FROM (
-            SELECT supplied_uprn AS r
-            UNION SELECT official_uprn FROM conflict_resolution.accepted_matches WHERE local_uprn = supplied_uprn AND is_active
-            UNION SELECT local_uprn FROM conflict_resolution.accepted_matches
-                   WHERE is_active AND local_uprn <> supplied_uprn
-                     AND official_uprn = (SELECT official_uprn FROM conflict_resolution.accepted_matches WHERE local_uprn = supplied_uprn AND is_active)
-            UNION SELECT local_uprn FROM conflict_resolution.accepted_matches WHERE official_uprn = supplied_uprn AND is_active
-          ) x;
-        $f$;
         INSERT INTO wmfs.gazetteer VALUES
           (90012345678, 1, 8, 'ZZ6 6XX'),
           (90012345678, 2, 1, ' zz6  6nu '),
           (90023456789, 1, 1, 'ZZ66 2QT'),
           (99006, 1, 6, NULL);
-        INSERT INTO conflict_resolution.accepted_matches VALUES
-          (99006, 90023456789, true),
-          (99008, 90023456789, true),
-          (99009, 90023456789, false);
       `)
     })
 
     const terms = uprn => one('select wmfs.search_terms($1) as v', [uprn])
+    const mask = uprn => one('select wmfs.uprn_to_mask($1) as v', [uprn])
 
     it('the UPRN, its masking number, and its postcode with and without its space', async () => {
       expect(await terms(90012345678)).to.have.members(['90012345678', '7ZNR7DM9', 'ZZ6 6NU', 'ZZ66NU'])
@@ -131,19 +111,8 @@ describe('masking number and search terms SQL functions', function () {
       expect(await terms(90012345678)).to.not.include('ZZ66XX')
     })
 
-    it('includes the UPRNs matched to it, and their masking numbers', async () => {
-      const official = await terms(90023456789)
-      expect(official).to.include.members(['90023456789', '99006', '99008', 'ZZ66 2QT', 'ZZ662QT'])
-      expect(official).to.include(await one('select wmfs.uprn_to_mask(99006) as v'))
-      expect(official, 'inactive match').to.not.include('99009')
-    })
-
-    it('a local UPRN with no postcode gets the postcode of the official UPRN it is matched to', async () => {
-      expect(await terms(99006)).to.include.members(['99006', '90023456789', '99008', 'ZZ66 2QT', 'ZZ662QT'])
-    })
-
     it('a UPRN not in the gazetteer still gets its UPRN and masking number', async () => {
-      expect(await terms(99999)).to.have.members(['99999', await one('select wmfs.uprn_to_mask(99999) as v')])
+      expect(await terms(99999)).to.have.members(['99999', await mask(99999)])
     })
 
     it('never returns NULL', async () => {
@@ -155,6 +124,44 @@ describe('masking number and search terms SQL functions', function () {
     it('can be joined to other terms with ||', async () => {
       const joined = await one("select (NULL::text[] || wmfs.search_terms(NULL)) || ARRAY['x'] as v")
       expect(joined).to.eql(['x'])
+    })
+
+    describe('on its own, with no related UPRNs', () => {
+      it('wmfs.related_uprns returns none', async () => {
+        expect(await one('select count(*)::int as v from wmfs.related_uprns(90023456789)')).to.eql(0)
+      })
+
+      it('only the UPRN itself', async () => {
+        expect(await terms(90023456789)).to.have.members(['90023456789', await mask(90023456789), 'ZZ66 2QT', 'ZZ662QT'])
+      })
+    })
+
+    describe('when wmfs.related_uprns is replaced', () => {
+      before(async () => {
+        // A made-up replacement: 99006 and 99008 are the same property as 90023456789
+        await client.query(`
+          CREATE OR REPLACE FUNCTION wmfs.related_uprns(p_uprn bigint)
+            RETURNS SETOF bigint LANGUAGE sql STABLE AS $f$
+            SELECT r FROM unnest(ARRAY[90023456789, 99006, 99008]::bigint[]) AS r
+             WHERE p_uprn IN (90023456789, 99006, 99008) AND r <> p_uprn
+          $f$;
+        `)
+      })
+
+      it('running the script again keeps the replacement', async () => {
+        await client.query(FUNCTIONS_SQL)
+        expect(await one('select count(*)::int as v from wmfs.related_uprns(90023456789)')).to.eql(2)
+      })
+
+      it('includes the related UPRNs, and their masking numbers', async () => {
+        const official = await terms(90023456789)
+        expect(official).to.include.members(['90023456789', '99006', '99008', 'ZZ66 2QT', 'ZZ662QT'])
+        expect(official).to.include(await mask(99006))
+      })
+
+      it('a UPRN with no postcode gets the postcode of a related UPRN', async () => {
+        expect(await terms(99006)).to.include.members(['99006', '90023456789', '99008', 'ZZ66 2QT', 'ZZ662QT'])
+      })
     })
   })
 })

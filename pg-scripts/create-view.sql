@@ -1,5 +1,17 @@
 DROP VIEW IF EXISTS wmfs.expanded_gazetteer_view CASCADE;
 
+-- Extension point: UPRNs merged into another UPRN (e.g. a local record matched to an official one), which
+-- are left out of the views below. The gazetteer doesn't record matches itself, so by default there are none.
+-- A plugin or blueprint that does can replace this view (CREATE OR REPLACE VIEW, one bigint column "uprn"),
+-- before or after this script runs: it's only created here if it doesn't exist yet, so a replacement is never overwritten.
+DO $do$
+BEGIN
+  IF to_regclass('wmfs.merged_uprns') IS NULL THEN
+    CREATE VIEW wmfs.merged_uprns AS SELECT NULL::bigint AS uprn WHERE false;
+  END IF;
+END
+$do$;
+
 CREATE SCHEMA IF NOT EXISTS ordnance_survey;
 CREATE TABLE IF NOT EXISTS ordnance_survey.addressbase_classifications (
     concatenated text,
@@ -63,14 +75,14 @@ CREATE VIEW wmfs.expanded_gazetteer_view AS
      FROM wmfs.gazetteer gaz
 LEFT JOIN ordnance_survey.addressbase_classifications ac ON (gaz.class = ac.concatenated)
 WHERE (gaz.marked_as_invalid is null or gaz.marked_as_invalid = false)
-and gaz.uprn not in (select am.local_uprn from conflict_resolution.accepted_matches am where am.is_active = true);
+and gaz.uprn not in (select m.uprn from wmfs.merged_uprns m);
 
 -- Search views: one row per UPRN.
 -- wmfs.gazetteer has a row per UPRN + counter (approved, alternative, provisional, historical addresses).
 -- The chosen row is the best valid one: approved, then alternative, provisional, historical, then
 -- lowest counter. The other rows' addresses and aliases are kept so they can still be searched.
 --   gazetteer_search_view_all: every UPRN, with all_invalid (every row marked invalid) and merged
---     (a local record merged into another UPRN) flags, for blueprints that need those too
+--     (in wmfs.merged_uprns) flags, for blueprints that need those too
 --   gazetteer_search_view: only properties that are neither, used by search-docs/expanded-gazetteer-view.json
 DROP VIEW IF EXISTS wmfs.gazetteer_search_view CASCADE;
 DROP VIEW IF EXISTS wmfs.gazetteer_search_view_all CASCADE;
@@ -118,9 +130,8 @@ CROSS JOIN LATERAL (
           ) others
 LEFT JOIN ordnance_survey.addressbase_classifications ac ON (chosen.class = ac.concatenated)
 LEFT JOIN (
-            SELECT DISTINCT am.local_uprn
-              FROM conflict_resolution.accepted_matches am
-             WHERE am.is_active = true
+            SELECT DISTINCT m.uprn AS local_uprn
+              FROM wmfs.merged_uprns m
           ) merged ON (merged.local_uprn = chosen.uprn);
 
 CREATE VIEW wmfs.gazetteer_search_view AS
