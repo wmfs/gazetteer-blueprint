@@ -1,3 +1,29 @@
+## [1.43.0](https://github.com/wmfs/gazetteer-blueprint/compare/v1.42.0...v1.43.0) (2026-12-03)
+
+### New Feature(s) :rocket:
+
+* **(pin 262) crr dd:** [sc-34387] search phase 1 ([#1009](https://github.com/wmfs/gazetteer-blueprint/issues/1009)) ([ace4467](https://github.com/wmfs/gazetteer-blueprint/commit/ace44671987343086567fdeeabcfd8457e8b035b))
+
+### Build system dependencies :hammer:
+
+* **deps-dev:** update [@wmfs](https://github.com/wmfs) packages ([#989](https://github.com/wmfs/gazetteer-blueprint/issues/989)) ([2c87662](https://github.com/wmfs/gazetteer-blueprint/commit/2c8766251ab19ea27a26e8d3739480f103175fe1))
+* **deps-dev:** update [@wmfs](https://github.com/wmfs) packages ([#990](https://github.com/wmfs/gazetteer-blueprint/issues/990)) ([4389f01](https://github.com/wmfs/gazetteer-blueprint/commit/4389f01cb1dde5832e88fb1b7ab8b3b806f0431b))
+* **deps-dev:** update [@wmfs](https://github.com/wmfs) packages ([#991](https://github.com/wmfs/gazetteer-blueprint/issues/991)) ([699b597](https://github.com/wmfs/gazetteer-blueprint/commit/699b597596f463734f4440862927b62903bb4a2c))
+* **deps-dev:** update [@wmfs](https://github.com/wmfs) packages ([#993](https://github.com/wmfs/gazetteer-blueprint/issues/993)) ([ecbd1d3](https://github.com/wmfs/gazetteer-blueprint/commit/ecbd1d356fb9e6e8e2c4c5fcd0c75153634b915b))
+* **deps-dev:** update [@wmfs](https://github.com/wmfs) packages ([#997](https://github.com/wmfs/gazetteer-blueprint/issues/997)) ([6ac4f00](https://github.com/wmfs/gazetteer-blueprint/commit/6ac4f00cdc850878bed0d2f33bde0f3a76ec5fe9))
+* **deps-dev:** update [@wmfs](https://github.com/wmfs) packages ([#998](https://github.com/wmfs/gazetteer-blueprint/issues/998)) ([09a55e4](https://github.com/wmfs/gazetteer-blueprint/commit/09a55e419b7042c74f323fbc182e44a7e5ce03de))
+* **deps-dev:** update dependency @wmfs/tymly to v1.327.0 ([#992](https://github.com/wmfs/gazetteer-blueprint/issues/992)) ([127a258](https://github.com/wmfs/gazetteer-blueprint/commit/127a258f532f802ae493b60b3c5c5754b67ecb18))
+* **deps-dev:** update dependency @wmfs/tymly to v1.328.1 ([#996](https://github.com/wmfs/gazetteer-blueprint/issues/996)) ([c720fd3](https://github.com/wmfs/gazetteer-blueprint/commit/c720fd3f6b39fface1dd4c6d2d09ea234a6639b2))
+* **deps-dev:** update dependency @wmfs/tymly to v1.334.0 ([#1010](https://github.com/wmfs/gazetteer-blueprint/issues/1010)) ([ba5e2ff](https://github.com/wmfs/gazetteer-blueprint/commit/ba5e2ff30b79651c7b9291d2ebf09fb3ad3af1c1))
+* **deps-dev:** update dependency @wmfs/tymly-pg-plugin to v1.356.0 ([#999](https://github.com/wmfs/gazetteer-blueprint/issues/999)) ([be93c35](https://github.com/wmfs/gazetteer-blueprint/commit/be93c35e2d131f4d68e2354453f53e0e959a0200))
+* **deps-dev:** update dependency @wmfs/tymly-pg-plugin to v1.357.0 ([#1005](https://github.com/wmfs/gazetteer-blueprint/issues/1005)) ([edea988](https://github.com/wmfs/gazetteer-blueprint/commit/edea988e3299b1f51ebfc35413d90bf4317d4dde))
+* **deps-dev:** update dependency rimraf to v6.1.4 ([#994](https://github.com/wmfs/gazetteer-blueprint/issues/994)) ([458822a](https://github.com/wmfs/gazetteer-blueprint/commit/458822a00eff7e436a7380c2422b9e955ef9911b))
+
+### CICD Configuration Changes :construction_worker:
+
+* add tymly-ci commit check [sc-34622] ([6a04697](https://github.com/wmfs/gazetteer-blueprint/commit/6a04697747d0907bc0295a3ba7bb4bb0ff6c3c3c))
+* use wmfs/tymly-ci@1 [sc-34622] ([#1006](https://github.com/wmfs/gazetteer-blueprint/issues/1006)) ([93a9878](https://github.com/wmfs/gazetteer-blueprint/commit/93a98787bafbe11d4922bb1baa051b8158381fb3))
+
 ## [1.42.0](https://github.com/wmfs/gazetteer-blueprint/compare/v1.41.1...v1.42.0) (2026-10-30)
 
 ### Build system dependencies :hammer:
