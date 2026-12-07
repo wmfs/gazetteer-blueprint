@@ -326,6 +326,10 @@
       "unique": false
     },
     {
+      "columns": ["latitude", "longitude"],
+      "unique": false
+    },
+    {
       "columns": ["mapbook_ref"],
       "unique": false
     },
